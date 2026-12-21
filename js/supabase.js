@@ -1,9 +1,6 @@
 // Configuração do Supabase
-// IMPORTANTE: Substitua pelas suas chaves do projeto Supabase
-// Nunca exponha a service_role key no frontend
-
-const SUPABASE_URL = 'https://SEU_PROJETO.supabase.co';
-const SUPABASE_ANON_KEY = 'SUA_ANON_KEY_AQUI';
+const SUPABASE_URL = 'https://itjtrdojbpooplzsmciz.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_gkM_ofivorgBrlnvmsWAug__KacjVN3';
 
 const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
