@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Álbum — NOSSO ÁLBUM ❤️</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Playfair+Display:ital,wght@0,600;1,400&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+  <header class="header">
+    <div class="header-inner">
+      <a href="index.html" class="logo">NOSSO ÁLBUM <span>❤️</span></a>
+      <button class="menu-toggle" id="menu-toggle" aria-label="Menu">
+        <span></span><span></span><span></span>
+      </button>
+      <nav>
+        <ul class="nav-links" id="nav-links">
+          <li><a href="index.html">Início</a></li>
+          <li><a href="albums.html" class="active">Álbuns</a></li>
+          <li><a href="timeline.html">Nossa História</a></li>
+          <li><a href="profile.html">Perfil</a></li>
+        </ul>
+      </nav>
+      <div class="header-actions">
+        <button class="btn-icon" id="theme-toggle" title="Alternar tema"><span class="icon">🌙</span></button>
+        <button class="btn-icon" onclick="logout()" title="Sair">⎋</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <div style="margin-bottom: 1.5rem;">
+      <a href="albums.html" style="color: var(--texto-suave); font-size: 0.95rem;">← Voltar aos álbuns</a>
+    </div>
+
+    <div class="page-header fade-in" style="text-align: left;">
+      <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 1rem;">
+        <div>
+          <h1 id="album-title">Álbum</h1>
+          <p id="album-description"></p>
+        </div>
+        <div style="display: flex; gap: 0.5rem;">
+          <button class="btn btn-secondary" id="edit-album-btn">Editar</button>
+          <button class="btn btn-outline" id="delete-album-btn" style="border-color: #c53030; color: #c53030;">Excluir</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Upload -->
+    <div class="upload-area" id="upload-area">
+      <input type="file" id="upload-input" accept="image/*" multiple hidden>
+      <p style="font-size: 1.5rem;">📷</p>
+      <p><strong>Clique ou arraste fotos aqui</strong></p>
+      <p style="font-size: 0.9rem;">Você pode selecionar várias imagens de uma vez</p>
+    </div>
+
+    <div class="preview-container" id="preview-container"></div>
+    
+    <div class="upload-progress" id="upload-progress">
+      <div class="progress-bar">
+        <div class="progress-fill" id="progress-fill"></div>
+      </div>
+      <p class="progress-text" id="progress-text">0 de 0 enviadas</p>
+    </div>
+
+    <div style="text-align: center; margin-bottom: 2rem;">
+      <button class="btn btn-primary" id="upload-btn" disabled>Selecionar fotos</button>
+    </div>
+
+    <div class="photos-grid" id="album-photos">
+      <div class="loading-spinner"></div>
+    </div>
+  </main>
+
+  <!-- Modal editar álbum -->
+  <div id="album-modal" class="modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 id="modal-title">Editar Álbum</h2>
+        <button class="modal-close" id="close-album-modal">×</button>
+      </div>
+      <form id="album-form">
+        <input type="hidden" id="album-id">
+        <div class="form-group">
+          <label for="album-name">Nome</label>
+          <input type="text" id="album-name" required>
+        </div>
+        <div class="form-group">
+          <label for="album-description">Descrição</label>
+          <textarea id="album-description" rows="3"></textarea>
+        </div>
+        <button type="submit" class="btn btn-primary" style="width: 100%;">Salvar</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Lightbox -->
+  <div id="photo-modal" class="modal" onclick="if(event.target===this)closePhotoModal()">
+    <div class="modal-content">
+      <button class="modal-close" onclick="closePhotoModal()" style="position:absolute;top:-40px;right:0;color:white;font-size:2rem;">×</button>
+      <button class="lightbox-nav prev" onclick="event.stopPropagation();navigateLightbox(-1)">‹</button>
+      <img id="modal-image" src="" alt="Foto">
+      <button class="lightbox-nav next" onclick="event.stopPropagation();navigateLightbox(1)">›</button>
+      <p id="modal-caption"></p>
+    </div>
+  </div>
+
+  <script src="js/supabase.js"></script>
+  <script src="js/main.js"></script>
+  <script src="js/albums.js"></script>
+  <script src="js/upload.js"></script>
+</body>
+</html>

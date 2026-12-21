@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Nossa História — NOSSO ÁLBUM ❤️</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Playfair+Display:ital,wght@0,600;1,400&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+  <header class="header">
+    <div class="header-inner">
+      <a href="index.html" class="logo">NOSSO ÁLBUM <span>❤️</span></a>
+      <button class="menu-toggle" id="menu-toggle" aria-label="Menu">
+        <span></span><span></span><span></span>
+      </button>
+      <nav>
+        <ul class="nav-links" id="nav-links">
+          <li><a href="index.html">Início</a></li>
+          <li><a href="albums.html">Álbuns</a></li>
+          <li><a href="timeline.html" class="active">Nossa História</a></li>
+          <li><a href="profile.html">Perfil</a></li>
+        </ul>
+      </nav>
+      <div class="header-actions">
+        <button class="btn-icon" id="theme-toggle" title="Alternar tema"><span class="icon">🌙</span></button>
+        <button class="btn-icon" onclick="logout()" title="Sair">⎋</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="page-header fade-in">
+      <h1>Nossa História</h1>
+      <p>Os momentos que construíram o nosso caminho juntos.</p>
+    </div>
+
+    <div style="display: flex; justify-content: center; margin-bottom: 2.5rem;">
+      <button class="btn btn-primary" id="add-timeline-btn">+ Adicionar momento</button>
+    </div>
+
+    <div class="timeline" id="timeline-list">
+      <div class="loading-spinner"></div>
+    </div>
+  </main>
+
+  <!-- Modal timeline -->
+  <div id="timeline-modal" class="modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 id="timeline-modal-title">Novo Momento</h2>
+        <button class="modal-close" id="close-timeline-modal">×</button>
+      </div>
+      <form id="timeline-form">
+        <input type="hidden" id="timeline-id">
+        <div class="form-group">
+          <label for="timeline-title">Título</label>
+          <input type="text" id="timeline-title" required placeholder="Ex: Primeiro encontro">
+        </div>
+        <div class="form-group">
+          <label for="timeline-date">Data</label>
+          <input type="date" id="timeline-date" required>
+        </div>
+        <div class="form-group">
+          <label for="timeline-description">Descrição</label>
+          <textarea id="timeline-description" rows="4" placeholder="Conte um pouco sobre esse momento..."></textarea>
+        </div>
+        <div class="form-group">
+          <label for="timeline-photo">Fotografia (opcional)</label>
+          <input type="file" id="timeline-photo" accept="image/*">
+        </div>
+        <button type="submit" class="btn btn-primary" style="width: 100%;">Salvar</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal foto -->
+  <div id="photo-modal" class="modal" onclick="if(event.target===this)closePhotoModal()">
+    <div class="modal-content">
+      <button class="modal-close" onclick="closePhotoModal()" style="position:absolute;top:-40px;right:0;color:white;">×</button>
+      <img id="modal-image" src="" alt="Foto">
+    </div>
+  </div>
+
+  <script src="js/supabase.js"></script>
+  <script src="js/main.js"></script>
+  <script src="js/timeline.js"></script>
+</body>
+</html>

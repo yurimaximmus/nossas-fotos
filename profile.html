@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Perfil — NOSSO ÁLBUM ❤️</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Playfair+Display:ital,wght@0,600;1,400&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+  <header class="header">
+    <div class="header-inner">
+      <a href="index.html" class="logo">NOSSO ÁLBUM <span>❤️</span></a>
+      <button class="menu-toggle" id="menu-toggle" aria-label="Menu">
+        <span></span><span></span><span></span>
+      </button>
+      <nav>
+        <ul class="nav-links" id="nav-links">
+          <li><a href="index.html">Início</a></li>
+          <li><a href="albums.html">Álbuns</a></li>
+          <li><a href="timeline.html">Nossa História</a></li>
+          <li><a href="profile.html" class="active">Perfil</a></li>
+        </ul>
+      </nav>
+      <div class="header-actions">
+        <button class="btn-icon" id="theme-toggle" title="Alternar tema"><span class="icon">🌙</span></button>
+        <button class="btn-icon" onclick="logout()" title="Sair">⎋</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="page-header fade-in">
+      <h1>Perfil</h1>
+    </div>
+
+    <div class="profile-card fade-in">
+      <div class="profile-avatar" id="profile-avatar">💕</div>
+      <h2 id="profile-name">Carregando...</h2>
+      <p id="profile-email" style="color: var(--texto-suave); margin: 0.5rem 0 1.5rem;"></p>
+      
+      <div style="border-top: 1px solid rgba(120,63,75,0.1); padding-top: 1.5rem; margin-top: 1rem;">
+        <p style="font-size: 0.9rem; color: var(--texto-suave); margin-bottom: 1rem;">
+          Este é um espaço privado só nosso.
+        </p>
+        <button class="btn btn-outline" onclick="logout()" style="width: 100%;">Sair da conta</button>
+      </div>
+    </div>
+
+    <!-- Favoritos -->
+    <section style="margin-top: 3rem;">
+      <div class="section-title">
+        <h2>Fotos favoritas ♥</h2>
+      </div>
+      <div class="photos-grid" id="favorites-grid">
+        <div class="loading-spinner"></div>
+      </div>
+    </section>
+  </main>
+
+  <div id="photo-modal" class="modal" onclick="if(event.target===this)closePhotoModal()">
+    <div class="modal-content">
+      <button class="modal-close" onclick="closePhotoModal()" style="position:absolute;top:-40px;right:0;color:white;">×</button>
+      <img id="modal-image" src="" alt="Foto">
+    </div>
+  </div>
+
+  <script src="js/supabase.js"></script>
+  <script src="js/main.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', async () => {
+      const user = await getCurrentUser();
+      if (!user) return;
+
+      const nameEl = document.getElementById('profile-name');
+      const emailEl = document.getElementById('profile-email');
+      const avatarEl = document.getElementById('profile-avatar');
+
+      if (user.email === 'ymaximmus10@gmail.com') {
+        nameEl.textContent = 'Ymax';
+        avatarEl.textContent = '💙';
+      } else {
+        nameEl.textContent = 'Amanda';
+        avatarEl.textContent = '💗';
+      }
+      emailEl.textContent = user.email;
+
+      // Carregar favoritos
+      const grid = document.getElementById('favorites-grid');
+      try {
+        const { data: favs } = await supabaseClient
+          .from('favorites')
+          .select('photo_id, photos(*)')
+          .eq('user_id', user.id);
+
+        if (!favs || favs.length === 0) {
+          grid.innerHTML = `
+            <div class="empty-state full-width">
+              <p>Nenhuma foto favorita ainda. Toque no ♡ nas fotos para marcar.</p>
+            </div>
+          `;
+          return;
+        }
+
+        grid.innerHTML = favs.map(f => {
+          const photo = f.photos;
+          if (!photo) return '';
+          return `
+            <div class="photo-card fade-in" onclick="openPhotoModal('${photo.id}', '${photo.storage_path}')">
+              <img src="${getPublicUrl(photo.storage_path)}" alt="" loading="lazy">
+            </div>
+          `;
+        }).join('');
+      } catch (err) {
+        grid.innerHTML = '<p class="error">Erro ao carregar favoritos.</p>';
+      }
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Nosso cantinho — NOSSO ÁLBUM ❤️</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Playfair+Display:ital,wght@0,600;1,400&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+  <header class="header">
+    <div class="header-inner">
+      <a href="index.html" class="logo">NOSSO ÁLBUM <span>❤️</span></a>
+      <button class="menu-toggle" id="menu-toggle" aria-label="Menu">
+        <span></span><span></span><span></span>
+      </button>
+      <nav>
+        <ul class="nav-links" id="nav-links">
+          <li><a href="index.html" class="active">Início</a></li>
+          <li><a href="albums.html">Álbuns</a></li>
+          <li><a href="timeline.html">Nossa História</a></li>
+          <li><a href="profile.html">Perfil</a></li>
+        </ul>
+      </nav>
+      <div class="header-actions">
+        <button class="btn-icon" id="theme-toggle" title="Alternar tema"><span class="icon">🌙</span></button>
+        <button class="btn-icon" onclick="logout()" title="Sair">⎋</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container" id="home-content">
+    <section class="hero fade-in">
+      <h1>Nosso cantinho ❤️</h1>
+      <p class="romantic-msg">Cada fotografia guarda um pedacinho da nossa história.</p>
+
+      <div class="days-counter">
+        <span class="number" id="days-together">0</span>
+        <span class="label">dias juntos</span>
+      </div>
+
+      <div class="main-photo">
+        <!-- Substitua pela foto principal do casal após o upload -->
+        <img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='480' height='360' viewBox='0 0 480 360'%3E%3Crect fill='%23F8E8E9' width='480' height='360'/%3E%3Ctext fill='%23783F4B' font-family='Georgia,serif' font-size='20' x='50%25' y='48%25' text-anchor='middle'%3ENossa foto principal%3C/text%3E%3Ctext fill='%23806A65' font-family='sans-serif' font-size='14' x='50%25' y='58%25' text-anchor='middle'%3EAdicione no álbum%3C/text%3E%3C/svg%3E" alt="Foto do casal">
+      </div>
+
+      <div style="display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap;">
+        <a href="albums.html" class="btn btn-primary">Ver Álbuns</a>
+        <a href="albums.html" class="btn btn-secondary">Adicionar fotos</a>
+      </div>
+    </section>
+
+    <section>
+      <div class="section-title">
+        <h2>Últimas fotografias</h2>
+        <a href="albums.html">Ver todas →</a>
+      </div>
+      <div class="photos-grid" id="recent-photos">
+        <div class="loading-spinner"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Modal de foto -->
+  <div id="photo-modal" class="modal" onclick="if(event.target===this)closePhotoModal()">
+    <div class="modal-content">
+      <button class="modal-close" onclick="closePhotoModal()" style="position:absolute;top:-40px;right:0;color:white;">×</button>
+      <img id="modal-image" src="" alt="Foto">
+      <p id="modal-caption"></p>
+    </div>
+  </div>
+
+  <script src="js/supabase.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
