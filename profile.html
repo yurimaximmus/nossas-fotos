@@ -1,22 +1,38 @@
+
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
   <title>Perfil — NOSSO ÁLBUM ❤️</title>
+
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Playfair+Display:ital,wght@0,600;1,400&display=swap" rel="stylesheet">
+
   <link rel="stylesheet" href="css/style.css">
+
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
+
 <body>
+
+  <!-- CABEÇALHO -->
   <header class="header">
     <div class="header-inner">
-      <a href="index.html" class="logo">NOSSO ÁLBUM <span>❤️</span></a>
+
+      <a href="index.html" class="logo">
+        NOSSO ÁLBUM <span>❤️</span>
+      </a>
+
       <button class="menu-toggle" id="menu-toggle" aria-label="Menu">
-        <span></span><span></span><span></span>
+        <span></span>
+        <span></span>
+        <span></span>
       </button>
+
       <nav>
         <ul class="nav-links" id="nav-links">
           <li><a href="index.html">Início</a></li>
@@ -25,99 +41,350 @@
           <li><a href="profile.html" class="active">Perfil</a></li>
         </ul>
       </nav>
+
       <div class="header-actions">
-        <button class="btn-icon" id="theme-toggle" title="Alternar tema"><span class="icon">🌙</span></button>
-        <button class="btn-icon" onclick="logout()" title="Sair">⎋</button>
+        <button class="btn-icon" id="theme-toggle" title="Alternar tema">
+          <span class="icon">🌙</span>
+        </button>
+
+        <button class="btn-icon" onclick="logout()" title="Sair">
+          ⎋
+        </button>
       </div>
+
     </div>
   </header>
 
+
+  <!-- CONTEÚDO -->
   <main class="container">
+
     <div class="page-header fade-in">
       <h1>Perfil</h1>
     </div>
 
+
+    <!-- CARTÃO DO PERFIL -->
     <div class="profile-card fade-in">
-      <div class="profile-avatar" id="profile-avatar">💕</div>
+
+      <div class="profile-avatar" id="profile-avatar">
+        💕
+      </div>
+
       <h2 id="profile-name">Carregando...</h2>
-      <p id="profile-email" style="color: var(--texto-suave); margin: 0.5rem 0 1.5rem;"></p>
-      
-      <div style="border-top: 1px solid rgba(120,63,75,0.1); padding-top: 1.5rem; margin-top: 1rem;">
-        <p style="font-size: 0.9rem; color: var(--texto-suave); margin-bottom: 1rem;">
+
+      <p
+        id="profile-email"
+        style="color: var(--texto-suave); margin: 0.5rem 0 1.5rem;"
+      ></p>
+
+      <div style="
+        border-top: 1px solid rgba(120,63,75,0.1);
+        padding-top: 1.5rem;
+        margin-top: 1rem;
+      ">
+
+        <p style="
+          font-size: 0.9rem;
+          color: var(--texto-suave);
+          margin-bottom: 1rem;
+        ">
           Este é um espaço privado só nosso.
         </p>
-        <button class="btn btn-outline" onclick="logout()" style="width: 100%;">Sair da conta</button>
+
+        <button
+          class="btn btn-outline"
+          onclick="logout()"
+          style="width: 100%;"
+        >
+          Sair da conta
+        </button>
+
       </div>
     </div>
 
-    <!-- Favoritos -->
+
+    <!-- FOTOS FAVORITAS -->
     <section style="margin-top: 3rem;">
+
       <div class="section-title">
         <h2>Fotos favoritas ♥</h2>
       </div>
+
       <div class="photos-grid" id="favorites-grid">
         <div class="loading-spinner"></div>
       </div>
+
     </section>
+
   </main>
 
-  <div id="photo-modal" class="modal" onclick="if(event.target===this)closePhotoModal()">
+
+  <!-- MODAL DE FOTOGRAFIA -->
+  <div
+    id="photo-modal"
+    class="modal"
+    onclick="if(event.target===this)closePhotoModal()"
+  >
+
     <div class="modal-content">
-      <button class="modal-close" onclick="closePhotoModal()" style="position:absolute;top:-40px;right:0;color:white;">×</button>
-      <img id="modal-image" src="" alt="Foto">
+
+      <button
+        class="modal-close"
+        onclick="closePhotoModal()"
+        style="position:absolute;top:-40px;right:0;color:white;"
+      >
+        ×
+      </button>
+
+      <img
+        id="modal-image"
+        src=""
+        alt="Nossa fotografia"
+      >
+
     </div>
+
   </div>
 
+
+  <!-- SCRIPTS -->
   <script src="js/supabase.js"></script>
   <script src="js/main.js"></script>
+
+
   <script>
+
+    // =====================================
+    // PERFIL E FOTOS FAVORITAS
+    // =====================================
+
+    window.favoritePhotos = [];
+
     document.addEventListener('DOMContentLoaded', async () => {
+
       const user = await getCurrentUser();
-      if (!user) return;
+
+      if (!user) {
+        window.location.href = 'login.html';
+        return;
+      }
 
       const nameEl = document.getElementById('profile-name');
       const emailEl = document.getElementById('profile-email');
       const avatarEl = document.getElementById('profile-avatar');
+      const grid = document.getElementById('favorites-grid');
 
-      if (user.email === 'ymaximmus10@gmail.com') {
+      const email = user.email?.toLowerCase();
+
+      // Identificação dos usuários
+      if (email === 'ymaximmus10@gmail.com') {
+
         nameEl.textContent = 'Ymax';
         avatarEl.textContent = '💙';
-      } else {
+
+      } else if (email === 'amandinhadallan@gmail.com') {
+
         nameEl.textContent = 'Amanda';
         avatarEl.textContent = '💗';
+
+      } else {
+
+        nameEl.textContent = 'Usuário';
+        avatarEl.textContent = '💕';
+
       }
+
       emailEl.textContent = user.email;
 
-      // Carregar favoritos
-      const grid = document.getElementById('favorites-grid');
+
+      // =====================================
+      // BUSCAR FAVORITOS
+      // =====================================
+
       try {
-        const { data: favs } = await supabaseClient
+
+        const { data: favorites, error } = await supabaseClient
           .from('favorites')
-          .select('photo_id, photos(*)')
+          .select(`
+            photo_id,
+            photos (
+              id,
+              storage_path,
+              caption,
+              created_at
+            )
+          `)
           .eq('user_id', user.id);
 
-        if (!favs || favs.length === 0) {
+        if (error) throw error;
+
+
+        if (!favorites || favorites.length === 0) {
+
           grid.innerHTML = `
             <div class="empty-state full-width">
-              <p>Nenhuma foto favorita ainda. Toque no ♡ nas fotos para marcar.</p>
+              <p>
+                Nenhuma foto favorita ainda.
+                Toque no ♡ nas fotos para marcar.
+              </p>
             </div>
           `;
+
           return;
+
         }
 
-        grid.innerHTML = favs.map(f => {
-          const photo = f.photos;
-          if (!photo) return '';
-          return `
-            <div class="photo-card fade-in" onclick="openPhotoModal('${photo.id}', '${photo.storage_path}')">
-              <img src="${getPublicUrl(photo.storage_path)}" alt="" loading="lazy">
+
+        // =====================================
+        // GERAR URLS TEMPORÁRIAS
+        // =====================================
+
+        const results = await Promise.all(
+
+          favorites.map(async (favorite) => {
+
+            const photo = Array.isArray(favorite.photos)
+              ? favorite.photos[0]
+              : favorite.photos;
+
+            if (!photo || !photo.storage_path) {
+              return null;
+            }
+
+            const { data, error } = await supabaseClient
+              .storage
+              .from('photos')
+              .createSignedUrl(photo.storage_path, 3600);
+
+            if (error) {
+
+              console.error(
+                'Erro ao gerar URL da fotografia:',
+                error
+              );
+
+              return null;
+
+            }
+
+            return {
+              ...photo,
+              imageUrl: data.signedUrl
+            };
+
+          })
+
+        );
+
+
+        // Remover fotos inválidas
+        const validPhotos = results.filter(Boolean);
+
+        window.favoritePhotos = validPhotos;
+
+
+        if (validPhotos.length === 0) {
+
+          grid.innerHTML = `
+            <div class="empty-state full-width">
+              <p>Não foi possível carregar as fotografias.</p>
             </div>
           `;
+
+          return;
+
+        }
+
+
+        // =====================================
+        // EXIBIR FOTOGRAFIAS
+        // =====================================
+
+        grid.innerHTML = validPhotos.map((photo, index) => {
+
+          return `
+            <div class="photo-card fade-in">
+
+              <img
+                src="${photo.imageUrl}"
+                alt="${photo.caption || 'Nossa fotografia'}"
+                loading="lazy"
+                onclick="openFavoritePhoto(${index})"
+                onerror="this.alt='Erro ao carregar fotografia';"
+              >
+
+            </div>
+          `;
+
         }).join('');
-      } catch (err) {
-        grid.innerHTML = '<p class="error">Erro ao carregar favoritos.</p>';
+
+
+      } catch (error) {
+
+        console.error('Erro ao carregar favoritos:', error);
+
+        grid.innerHTML = `
+          <div class="empty-state full-width">
+            <p class="error">
+              Erro ao carregar fotos favoritas.
+            </p>
+          </div>
+        `;
+
       }
+
     });
+
+
+    // =====================================
+    // ABRIR FOTOGRAFIA
+    // =====================================
+
+    function openFavoritePhoto(index) {
+
+      const photo = window.favoritePhotos[index];
+
+      if (!photo) return;
+
+      const modal = document.getElementById('photo-modal');
+      const img = document.getElementById('modal-image');
+
+      img.src = photo.imageUrl;
+
+      modal.classList.add('active');
+
+      document.body.style.overflow = 'hidden';
+
+    }
+
+
+    // =====================================
+    // FECHAR MODAL
+    // =====================================
+
+    function closePhotoModal() {
+
+      const modal = document.getElementById('photo-modal');
+      const img = document.getElementById('modal-image');
+
+      modal.classList.remove('active');
+
+      img.src = '';
+
+      document.body.style.overflow = '';
+
+    }
+
+
+    // =====================================
+    // EXPORTAR FUNÇÕES
+    // =====================================
+
+    window.openFavoritePhoto = openFavoritePhoto;
+    window.closePhotoModal = closePhotoModal;
+
   </script>
+
 </body>
 </html>
