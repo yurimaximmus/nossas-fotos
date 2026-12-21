@@ -1,22 +1,20 @@
 
-// ============================================
-// NOSSO ÁLBUM ❤️ - Gerenciamento de Álbuns
-// Versão corrigida - Supabase Auth + Storage privado
-// ============================================
+/* ==========================================
+   NOSSO ÁLBUM ❤️
+   Gerenciamento completo de álbuns e fotos
+   ========================================== */
 
-// Verificar sessão do Supabase
-async function getActiveSession() {
-  const { data, error } = await supabaseClient.auth.getSession();
+// Configurações
+const PHOTO_BUCKET = 'photos';
+const REQUEST_TIMEOUT = 15000;
 
-  if (error) {
-    console.error('Erro ao verificar sessão:', error);
-    throw error;
-  }
+let currentLightboxIndex = 0;
+window.currentAlbumPhotos = [];
 
-  return data.session;
-}
+// ==========================================
+// FUNÇÕES AUXILIARES
+// ==========================================
 
-// Escapar textos para evitar problemas de HTML
 function escapeHtml(value) {
   return String(value ?? '').replace(/[&<>"']/g, char => ({
     '&': '&amp;',
@@ -27,38 +25,48 @@ function escapeHtml(value) {
   })[char]);
 }
 
-// Criar URL temporária para fotos do Storage privado
-async function getPrivatePhotoUrl(path) {
+function withTimeout(promise, ms = REQUEST_TIMEOUT) {
+  return Promise.race([
+    promise,
+    new Promise((_, reject) => {
+      setTimeout(() => {
+        reject(new Error('Tempo limite de conexão excedido.'));
+      }, ms);
+    })
+  ]);
+}
+
+// Gerar URL temporária para bucket privado
+async function getAlbumPhotoUrl(path) {
   if (!path) return '';
 
-  const { data, error } = await supabaseClient
-    .storage
-    .from('photos')
-    .createSignedUrl(path, 3600);
+  const { data, error } = await withTimeout(
+    supabaseClient.storage
+      .from(PHOTO_BUCKET)
+      .createSignedUrl(path, 3600)
+  );
 
-  if (error) {
-    console.error('Erro ao gerar URL da foto:', error);
-    return '';
-  }
+  if (error) throw error;
 
   return data.signedUrl;
 }
 
-// Inicialização
+// ==========================================
+// INICIALIZAÇÃO
+// ==========================================
+
 document.addEventListener('DOMContentLoaded', async () => {
   try {
-    const session = await getActiveSession();
+    const session = await withTimeout(checkAuth());
 
     if (!session) {
       window.location.href = 'login.html';
       return;
     }
 
-    console.log('Usuário autenticado:', session.user.email);
-
     // Página de álbuns
     if (document.getElementById('albums-grid')) {
-      await loadAlbums();
+      loadAlbums();
     }
 
     // Página de álbum individual
@@ -67,15 +75,15 @@ document.addEventListener('DOMContentLoaded', async () => {
       const albumId = params.get('id');
 
       if (albumId) {
-        await loadAlbum(albumId);
+        loadAlbum(albumId);
       }
     }
 
-    // Modal de criação e edição
+    // Modal de criação
     const createBtn = document.getElementById('create-album-btn');
     const albumModal = document.getElementById('album-modal');
     const albumForm = document.getElementById('album-form');
-    const closeAlbumModal = document.getElementById('close-album-modal');
+    const closeBtn = document.getElementById('close-album-modal');
 
     if (createBtn && albumModal) {
       createBtn.addEventListener('click', () => {
@@ -83,84 +91,102 @@ document.addEventListener('DOMContentLoaded', async () => {
         document.getElementById('album-name').value = '';
         document.getElementById('album-description').value = '';
 
-        document.getElementById('modal-title').textContent = 'Novo Álbum';
+        document.getElementById('modal-title').textContent =
+          'Novo Álbum';
 
         albumModal.classList.add('active');
       });
     }
 
-    if (closeAlbumModal && albumModal) {
-      closeAlbumModal.addEventListener('click', () => {
+    if (closeBtn && albumModal) {
+      closeBtn.addEventListener('click', () => {
         albumModal.classList.remove('active');
       });
     }
 
     if (albumForm) {
-      albumForm.addEventListener('submit', async (e) => {
-        e.preventDefault();
-
-        const currentSession = await getActiveSession();
-
-        if (!currentSession) {
-          alert('Sua sessão expirou. Entre novamente.');
-          window.location.href = 'login.html';
-          return;
-        }
-
-        const id = document.getElementById('album-id').value;
-        const name = document.getElementById('album-name').value.trim();
-        const description = document.getElementById('album-description').value.trim();
-
-        if (!name) {
-          alert('Digite o nome do álbum.');
-          return;
-        }
-
-        try {
-          let result;
-
-          if (id) {
-            result = await supabaseClient
-              .from('albums')
-              .update({
-                name,
-                description,
-                updated_at: new Date().toISOString()
-              })
-              .eq('id', id);
-
-          } else {
-            result = await supabaseClient
-              .from('albums')
-              .insert({
-                name,
-                description,
-                created_by: currentSession.user.id
-              });
-          }
-
-          if (result.error) throw result.error;
-
-          albumModal.classList.remove('active');
-
-          await loadAlbums();
-
-        } catch (err) {
-          console.error('Erro ao salvar álbum:', err);
-          alert('Não foi possível salvar o álbum: ' + err.message);
-        }
-      });
+      albumForm.addEventListener('submit', saveAlbum);
     }
 
-  } catch (err) {
-    console.error('Erro na inicialização:', err);
-    alert('Erro ao verificar sua autenticação. Entre novamente.');
+  } catch (error) {
+    console.error('Erro na inicialização:', error);
   }
 });
 
-// ============================================
+// ==========================================
+// CRIAR / EDITAR ÁLBUM
+// ==========================================
+
+async function saveAlbum(event) {
+  event.preventDefault();
+
+  const id = document.getElementById('album-id').value;
+  const name = document.getElementById('album-name').value.trim();
+  const description = document.getElementById('album-description').value.trim();
+
+  if (!name) {
+    alert('Digite o nome do álbum.');
+    return;
+  }
+
+  const button = event.submitter;
+
+  if (button) button.disabled = true;
+
+  try {
+    const user = await getCurrentUser();
+
+    if (!user) throw new Error('Sessão expirada.');
+
+    let result;
+
+    if (id) {
+      result = await withTimeout(
+        supabaseClient
+          .from('albums')
+          .update({
+            name,
+            description,
+            updated_at: new Date().toISOString()
+          })
+          .eq('id', id)
+      );
+    } else {
+      result = await withTimeout(
+        supabaseClient
+          .from('albums')
+          .insert({
+            name,
+            description,
+            created_by: user.id
+          })
+      );
+    }
+
+    if (result.error) throw result.error;
+
+    document.getElementById('album-modal')
+      .classList.remove('active');
+
+    if (document.getElementById('albums-grid')) {
+      await loadAlbums();
+    } else {
+      const params = new URLSearchParams(window.location.search);
+      await loadAlbum(params.get('id'));
+    }
+
+  } catch (error) {
+    console.error('Erro ao salvar álbum:', error);
+    alert('Não foi possível salvar o álbum: ' + error.message);
+
+  } finally {
+    if (button) button.disabled = false;
+  }
+}
+
+// ==========================================
 // CARREGAR TODOS OS ÁLBUNS
-// ============================================
+// ==========================================
 
 async function loadAlbums() {
   const grid = document.getElementById('albums-grid');
@@ -170,17 +196,13 @@ async function loadAlbums() {
   grid.innerHTML = '<div class="loading-spinner"></div>';
 
   try {
-    const session = await getActiveSession();
-
-    if (!session) {
-      window.location.href = 'login.html';
-      return;
-    }
-
-    const { data: albums, error } = await supabaseClient
-      .from('albums')
-      .select('*, photos(count)')
-      .order('created_at', { ascending: true });
+    // Buscar álbuns
+    const { data: albums, error } = await withTimeout(
+      supabaseClient
+        .from('albums')
+        .select('*')
+        .order('created_at', { ascending: true })
+    );
 
     if (error) throw error;
 
@@ -193,45 +215,45 @@ async function loadAlbums() {
       return;
     }
 
-    const cards = await Promise.all(albums.map(async album => {
-      const count = album.photos?.[0]?.count || 0;
+    // Buscar fotos separadamente
+    const { data: photos, error: photoError } = await withTimeout(
+      supabaseClient
+        .from('photos')
+        .select('album_id')
+    );
 
-      let cover = '';
+    if (photoError) throw photoError;
 
-      if (album.cover_path) {
-        cover = await getPrivatePhotoUrl(album.cover_path);
-      }
+    const counts = {};
 
-      if (!cover) {
-        cover = `data:image/svg+xml,${encodeURIComponent(`
-          <svg xmlns="http://www.w3.org/2000/svg"
-               width="400" height="300"
-               viewBox="0 0 400 300">
-            <rect fill="#F8E8E9" width="400" height="300"/>
-            <text fill="#783F4B"
-                  font-family="serif"
-                  font-size="24"
-                  x="50%" y="50%"
-                  text-anchor="middle"
-                  dy=".3em">
-              ❤️
-            </text>
-          </svg>
-        `)}`;
-      }
+    (photos || []).forEach(photo => {
+      counts[photo.album_id] = (counts[photo.album_id] || 0) + 1;
+    });
+
+    // Criar cartões
+    grid.innerHTML = albums.map(album => {
+      const count = counts[album.id] || 0;
 
       return `
         <div class="album-card fade-in"
-             onclick="window.location.href='album.html?id=${encodeURIComponent(album.id)}'">
+             data-album-id="${escapeHtml(album.id)}">
 
           <div class="album-cover">
-            <img src="${cover}"
-                 alt="${escapeHtml(album.name)}"
-                 loading="lazy">
+
+            <img
+              class="album-cover-image"
+              data-cover-id="${escapeHtml(album.id)}"
+              src="${createPlaceholder()}"
+              alt="${escapeHtml(album.name)}"
+              loading="lazy"
+            >
 
             <div class="album-overlay">
-              <span class="photo-count">${count} fotos</span>
+              <span class="photo-count">
+                ${count} ${count === 1 ? 'foto' : 'fotos'}
+              </span>
             </div>
+
           </div>
 
           <div class="album-info">
@@ -241,112 +263,148 @@ async function loadAlbums() {
 
         </div>
       `;
-    }));
+    }).join('');
 
-    grid.innerHTML = cards.join('');
+    // Abrir álbum ao clicar
+    grid.querySelectorAll('.album-card').forEach(card => {
+      card.addEventListener('click', () => {
+        const id = card.dataset.albumId;
+        window.location.href = `album.html?id=${encodeURIComponent(id)}`;
+      });
+    });
 
-  } catch (err) {
-    console.error('Erro ao carregar álbuns:', err);
+    // Carregar capas
+    for (const album of albums) {
+      if (!album.cover_path) continue;
+
+      try {
+        const url = await getAlbumPhotoUrl(album.cover_path);
+
+        const img = grid.querySelector(
+          `[data-cover-id="${album.id}"]`
+        );
+
+        if (img) img.src = url;
+
+      } catch (error) {
+        console.error('Erro ao carregar capa:', error);
+      }
+    }
+
+  } catch (error) {
+    console.error('Erro ao carregar álbuns:', error);
 
     grid.innerHTML = `
-      <p class="error">
-        Erro ao carregar álbuns: ${escapeHtml(err.message)}
-      </p>
+      <div class="empty-state full-width">
+        <p class="error">
+          Erro ao carregar álbuns: ${escapeHtml(error.message)}
+        </p>
+
+        <button class="btn btn-primary" id="retry-albums">
+          Tentar novamente
+        </button>
+      </div>
     `;
+
+    document.getElementById('retry-albums')
+      ?.addEventListener('click', loadAlbums);
   }
 }
 
-// ============================================
+// ==========================================
+// IMAGEM DE RESERVA
+// ==========================================
+
+function createPlaceholder() {
+  const svg = `
+    <svg xmlns="http://www.w3.org/2000/svg"
+         width="400" height="300">
+      <rect width="100%" height="100%" fill="#F8E8E9"/>
+      <text x="50%" y="50%"
+            text-anchor="middle"
+            dominant-baseline="middle"
+            font-size="48">❤️</text>
+    </svg>
+  `;
+
+  return 'data:image/svg+xml;charset=UTF-8,' +
+    encodeURIComponent(svg);
+}
+
+// ==========================================
 // CARREGAR ÁLBUM INDIVIDUAL
-// ============================================
+// ==========================================
 
 async function loadAlbum(albumId) {
   const titleEl = document.getElementById('album-title');
   const descEl = document.getElementById('album-description');
   const photosGrid = document.getElementById('album-photos');
 
-  const editBtn = document.getElementById('edit-album-btn');
-  const deleteBtn = document.getElementById('delete-album-btn');
+  if (!photosGrid || !albumId) return;
 
-  if (!photosGrid) return;
+  photosGrid.innerHTML = '<div class="loading-spinner"></div>';
 
   try {
-    const session = await getActiveSession();
-
-    if (!session) {
-      window.location.href = 'login.html';
-      return;
-    }
-
-    photosGrid.innerHTML = '<div class="loading-spinner"></div>';
-
-    const { data: album, error } = await supabaseClient
-      .from('albums')
-      .select('*')
-      .eq('id', albumId)
-      .single();
+    const { data: album, error } = await withTimeout(
+      supabaseClient
+        .from('albums')
+        .select('*')
+        .eq('id', albumId)
+        .single()
+    );
 
     if (error) throw error;
 
-    if (!album) {
-      photosGrid.innerHTML = '<p class="error">Álbum não encontrado.</p>';
-      return;
-    }
-
-    if (titleEl) titleEl.textContent = album.name;
-
-    if (descEl) {
-      descEl.textContent = album.description || '';
-    }
+    titleEl && (titleEl.textContent = album.name);
+    descEl && (descEl.textContent = album.description || '');
 
     // Editar álbum
+    const editBtn = document.getElementById('edit-album-btn');
+
     if (editBtn) {
       editBtn.onclick = () => {
         document.getElementById('album-id').value = album.id;
-
         document.getElementById('album-name').value = album.name;
-
         document.getElementById('album-description').value =
           album.description || '';
 
-        document.getElementById('modal-title').textContent = 'Editar Álbum';
+        document.getElementById('modal-title').textContent =
+          'Editar Álbum';
 
-        document.getElementById('album-modal').classList.add('active');
+        document.getElementById('album-modal')
+          .classList.add('active');
       };
     }
 
     // Excluir álbum
+    const deleteBtn = document.getElementById('delete-album-btn');
+
     if (deleteBtn) {
       deleteBtn.onclick = async () => {
-        if (!confirm('Tem certeza que deseja excluir este álbum e todas as fotos?')) {
+        if (!confirm('Deseja excluir este álbum e todas as suas fotos?')) {
           return;
         }
 
         try {
-          // Buscar fotos para remover os arquivos do Storage
-          const { data: albumPhotos, error: photosError } =
+          const { data: albumPhotos, error: fetchError } =
             await supabaseClient
               .from('photos')
               .select('storage_path')
               .eq('album_id', albumId);
 
-          if (photosError) throw photosError;
+          if (fetchError) throw fetchError;
 
-          const paths = (albumPhotos || [])
-            .map(photo => photo.storage_path)
-            .filter(Boolean);
+          if (albumPhotos?.length) {
+            const paths = albumPhotos.map(photo => photo.storage_path);
 
-          // Remover arquivos do Storage
-          if (paths.length > 0) {
-            const { error: storageError } = await supabaseClient
-              .storage
-              .from('photos')
-              .remove(paths);
+            const { error: storageError } =
+              await supabaseClient.storage
+                .from(PHOTO_BUCKET)
+                .remove(paths);
 
             if (storageError) throw storageError;
           }
 
-          // Excluir álbum (fotos e favoritos são excluídos pelo CASCADE)
           const { error: deleteError } = await supabaseClient
             .from('albums')
             .delete()
@@ -356,19 +414,21 @@ async function loadAlbum(albumId) {
 
           window.location.href = 'albums.html';
 
-        } catch (err) {
-          console.error('Erro ao excluir álbum:', err);
-          alert('Erro ao excluir álbum: ' + err.message);
+        } catch (error) {
+          console.error(error);
+          alert('Erro ao excluir álbum: ' + error.message);
         }
       };
     }
 
     // Buscar fotografias
-    const { data: photos, error: photoError } = await supabaseClient
-      .from('photos')
-      .select('*')
-      .eq('album_id', albumId)
-      .order('created_at', { ascending: false });
+    const { data: photos, error: photoError } = await withTimeout(
+      supabaseClient
+        .from('photos')
+        .select('*')
+        .eq('album_id', albumId)
+        .order('created_at', { ascending: false })
+    );
 
     if (photoError) throw photoError;
 
@@ -385,167 +445,286 @@ async function loadAlbum(albumId) {
           </button>
         </div>
       `;
-
       return;
     }
 
     // Buscar favoritos
-    const { data: favorites, error: favError } = await supabaseClient
-      .from('favorites')
-      .select('photo_id')
-      .eq('user_id', session.user.id);
+    const user = await getCurrentUser();
+
+    const { data: favorites, error: favError } = await withTimeout(
+      supabaseClient
+        .from('favorites')
+        .select('photo_id')
+        .eq('user_id', user.id)
+    );
 
     if (favError) throw favError;
 
     const favIds = new Set(
-      (favorites || []).map(favorite => favorite.photo_id)
+      (favorites || []).map(f => f.photo_id)
     );
 
-    // Criar URLs temporárias das fotografias
-    const photosWithUrls = await Promise.all(
-      photos.map(async photo => ({
-        ...photo,
-        signedUrl: await getPrivatePhotoUrl(photo.storage_path)
-      }))
+    // Gerar URLs das fotos
+    const preparedPhotos = await Promise.all(
+      photos.map(async photo => {
+        try {
+          const url = await getAlbumPhotoUrl(photo.storage_path);
+
+          return { ...photo, imageUrl: url };
+
+        } catch (error) {
+          console.error('Erro na imagem:', error);
+
+          return { ...photo, imageUrl: createPlaceholder() };
+        }
+      })
     );
 
-    window.currentAlbumPhotos = photosWithUrls;
+    window.currentAlbumPhotos = preparedPhotos;
 
-    photosGrid.innerHTML = photosWithUrls.map((photo, index) => `
+    // Mostrar fotos
+    photosGrid.innerHTML = preparedPhotos.map((photo, index) => `
       <div class="photo-card fade-in">
 
-        <img src="${photo.signedUrl}"
-             alt="${escapeHtml(photo.caption || '')}"
-             onclick="openLightbox(${index})"
-             loading="lazy">
+        <img
+          src="${photo.imageUrl}"
+          alt="${escapeHtml(photo.caption || 'Fotografia')}"
+          loading="lazy"
+          data-photo-index="${index}"
+          class="album-photo-image"
+        >
 
         <div class="photo-actions">
 
-          <button class="fav-btn ${favIds.has(photo.id) ? 'favorited' : ''}"
-            onclick="event.stopPropagation(); toggleFavorite('${photo.id}', this)">
-
+          <button
+            class="fav-btn ${favIds.has(photo.id) ? 'favorited' : ''}"
+            data-favorite-id="${escapeHtml(photo.id)}"
+            title="Favoritar"
+          >
             ${favIds.has(photo.id) ? '♥' : '♡'}
-
           </button>
 
-          <button class="delete-photo-btn"
-            onclick="event.stopPropagation(); deletePhoto('${photo.id}')">
-
+          <button
+            class="delete-photo-btn"
+            data-delete-id="${escapeHtml(photo.id)}"
+            title="Excluir fotografia"
+          >
             🗑
-
           </button>
 
         </div>
       </div>
     `).join('');
 
-  } catch (err) {
-    console.error('Erro ao carregar álbum:', err);
+    // Eventos das imagens
+    photosGrid.querySelectorAll('.album-photo-image')
+      .forEach(img => {
+        img.addEventListener('click', () => {
+          openLightbox(Number(img.dataset.photoIndex));
+        });
+      });
+
+    // Eventos dos favoritos
+    photosGrid.querySelectorAll('[data-favorite-id]')
+      .forEach(button => {
+        button.addEventListener('click', async event => {
+          event.stopPropagation();
+
+          await toggleFavorite(
+            button.dataset.favoriteId,
+            button
+          );
+        });
+      });
+
+    // Eventos de exclusão
+    photosGrid.querySelectorAll('[data-delete-id]')
+      .forEach(button => {
+        button.addEventListener('click', async event => {
+          event.stopPropagation();
+
+          const photo = preparedPhotos.find(
+            p => p.id === button.dataset.deleteId
+          );
+
+          if (photo) {
+            await deletePhoto(photo.id, photo.storage_path);
+          }
+        });
+      });
+
+  } catch (error) {
+    console.error('Erro ao carregar álbum:', error);
 
     photosGrid.innerHTML = `
-      <p class="error">
-        Erro ao carregar álbum: ${escapeHtml(err.message)}
-      </p>
+      <div class="empty-state full-width">
+        <p class="error">
+          Erro ao carregar fotografias: ${escapeHtml(error.message)}
+        </p>
+
+        <button class="btn btn-primary"
+          onclick="loadAlbum('${escapeHtml(albumId)}')">
+          Tentar novamente
+        </button>
+      </div>
     `;
   }
 }
 
-// ============================================
-// EXCLUIR FOTOGRAFIA
-// ============================================
+// ==========================================
+// FAVORITOS
+// ==========================================
 
-async function deletePhoto(photoId) {
-  if (!confirm('Excluir esta fotografia?')) return;
+async function toggleFavorite(photoId, button) {
+  try {
+    const user = await getCurrentUser();
+
+    if (!user) throw new Error('Usuário não autenticado.');
+
+    const isFavorite = button.classList.contains('favorited');
+
+    if (isFavorite) {
+      const { error } = await supabaseClient
+        .from('favorites')
+        .delete()
+        .eq('photo_id', photoId)
+        .eq('user_id', user.id);
+
+      if (error) throw error;
+
+      button.classList.remove('favorited');
+      button.textContent = '♡';
+
+    } else {
+      const { error } = await supabaseClient
+        .from('favorites')
+        .insert({
+          photo_id: photoId,
+          user_id: user.id
+        });
+
+      if (error) throw error;
+
+      button.classList.add('favorited');
+      button.textContent = '♥';
+    }
+
+  } catch (error) {
+    console.error('Erro nos favoritos:', error);
+    alert('Não foi possível atualizar o favorito.');
+  }
+}
+
+// ==========================================
+// EXCLUIR FOTOGRAFIA
+// ==========================================
+
+async function deletePhoto(photoId, path) {
+  if (!confirm('Deseja excluir esta fotografia?')) return;
 
   try {
-    const session = await getActiveSession();
-
-    if (!session) {
-      window.location.href = 'login.html';
-      return;
-    }
-
-    const photo = (window.currentAlbumPhotos || [])
-      .find(item => item.id === photoId);
-
-    if (!photo) {
-      throw new Error('Fotografia não encontrada.');
-    }
-
-    // Remover arquivo do Storage
-    const { error: storageError } = await supabaseClient
-      .storage
-      .from('photos')
-      .remove([photo.storage_path]);
+    const { error: storageError } =
+      await supabaseClient.storage
+        .from(PHOTO_BUCKET)
+        .remove([path]);
 
     if (storageError) throw storageError;
 
-    // Remover registro do banco
-    const { error: dbError } = await supabaseClient
+    const { error: photoError } = await supabaseClient
       .from('photos')
       .delete()
       .eq('id', photoId);
 
-    if (dbError) throw dbError;
+    if (photoError) throw photoError;
 
-    // Favoritos são removidos automaticamente pelo CASCADE
+    const { error: favoriteError } = await supabaseClient
+      .from('favorites')
+      .delete()
+      .eq('photo_id', photoId);
+
+    if (favoriteError) throw favoriteError;
+
     const params = new URLSearchParams(window.location.search);
-
     await loadAlbum(params.get('id'));
 
-  } catch (err) {
-    console.error('Erro ao excluir fotografia:', err);
-    alert('Erro ao excluir fotografia: ' + err.message);
+  } catch (error) {
+    console.error('Erro ao excluir foto:', error);
+    alert('Erro ao excluir fotografia: ' + error.message);
   }
 }
 
-// ============================================
+// ==========================================
 // LIGHTBOX
-// ============================================
-
-let currentLightboxIndex = 0;
+// ==========================================
 
 function openLightbox(index) {
-  currentLightboxIndex = index;
-
   const photos = window.currentAlbumPhotos || [];
 
-  if (!photos.length) return;
+  if (!photos.length || !photos[index]) return;
+
+  currentLightboxIndex = index;
 
   const modal = document.getElementById('photo-modal');
   const img = document.getElementById('modal-image');
   const caption = document.getElementById('modal-caption');
 
-  if (modal && img) {
-    img.src = photos[index].signedUrl;
+  if (!modal || !img) return;
 
-    if (caption) {
-      caption.textContent =
-        photos[index].caption || formatDate(photos[index].created_at);
-    }
+  img.src = photos[index].imageUrl;
 
-    modal.classList.add('active');
-    document.body.style.overflow = 'hidden';
+  if (caption) {
+    caption.textContent =
+      photos[index].caption || formatDate(photos[index].created_at);
   }
+
+  modal.classList.add('active');
+  document.body.style.overflow = 'hidden';
 }
 
-function navigateLightbox(dir) {
+function navigateLightbox(direction) {
   const photos = window.currentAlbumPhotos || [];
 
   if (!photos.length) return;
 
   currentLightboxIndex =
-    (currentLightboxIndex + dir + photos.length) % photos.length;
+    (currentLightboxIndex + direction + photos.length) % photos.length;
 
   openLightbox(currentLightboxIndex);
 }
 
-// ============================================
-// DISPONIBILIZAR FUNÇÕES GLOBALMENTE
-// ============================================
+function closePhotoModal() {
+  const modal = document.getElementById('photo-modal');
 
-window.deletePhoto = deletePhoto;
-window.openLightbox = openLightbox;
-window.navigateLightbox = navigateLightbox;
+  if (modal) {
+    modal.classList.remove('active');
+  }
+
+  document.body.style.overflow = '';
+}
+
+// ==========================================
+// DATA
+// ==========================================
+
+function formatDate(date) {
+  if (!date) return '';
+
+  return new Date(date).toLocaleDateString('pt-BR', {
+    day: '2-digit',
+    month: 'long',
+    year: 'numeric'
+  });
+}
+
+// ==========================================
+// EXPORTAR FUNÇÕES
+// ==========================================
+
 window.loadAlbums = loadAlbums;
 window.loadAlbum = loadAlbum;
+window.deletePhoto = deletePhoto;
+window.toggleFavorite = toggleFavorite;
+window.openLightbox = openLightbox;
+window.navigateLightbox = navigateLightbox;
+window.closePhotoModal = closePhotoModal;
+window.saveAlbum = saveAlbum;
