@@ -1,26 +1,23 @@
-// Funções principais e utilitários
-
+// Funções principais e utilitários do NOSSO ÁLBUM
 document.addEventListener('DOMContentLoaded', async () => {
-  // Proteção de rotas (exceto login)
-  const isLoginPage = window.location.pathname.includes('login.html') || 
-                      window.location.pathname.endsWith('/') && !document.getElementById('home-content');
-  
   if (!window.location.pathname.includes('login.html')) {
     const session = await checkAuth();
+
     if (!session) {
       window.location.href = 'login.html';
       return;
     }
-    
-    // Atualizar nome do usuário no header se existir
-    const user = session.user;
+
     const userNameEl = document.getElementById('user-name');
     if (userNameEl) {
-      userNameEl.textContent = user.email === 'ymaximmus10@gmail.com' ? 'Ymax' : 'Amanda';
+      userNameEl.textContent =
+        session.user.email?.toLowerCase() === 'ymaximmus10@gmail.com'
+          ? 'Ymax'
+          : 'Amanda';
     }
   }
 
-  // Toggle tema claro/escuro
+  // Tema claro/escuro
   const themeToggle = document.getElementById('theme-toggle');
   if (themeToggle) {
     const savedTheme = localStorage.getItem('theme') || 'light';
@@ -36,13 +33,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
   }
 
-  function updateThemeIcon(theme) {
-    const icon = document.querySelector('#theme-toggle .icon');
-    if (icon) {
-      icon.textContent = theme === 'light' ? '🌙' : '☀️';
-    }
-  }
-
   // Menu mobile
   const menuToggle = document.getElementById('menu-toggle');
   const navLinks = document.getElementById('nav-links');
@@ -53,31 +43,40 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
   }
 
-  // Contador de dias juntos (data de início do relacionamento - ajuste se necessário)
-  const startDate = new Date('2024-01-01'); // Altere para a data real do casal
+  // Contador de dias juntos
+  const startDate = new Date('2024-01-01'); // Troque pela data real, se necessário.
   const daysEl = document.getElementById('days-together');
   if (daysEl) {
     const today = new Date();
-    const diffTime = Math.abs(today - startDate);
-    const diffDays = Math.floor(diffTime / (1000 * 60 * 60 * 24));
-    daysEl.textContent = diffDays;
+    const diffDays = Math.floor((today - startDate) / 86400000);
+    daysEl.textContent = Math.max(0, diffDays);
   }
 
-  // Carregar últimas fotos na home
   if (document.getElementById('recent-photos')) {
-    loadRecentPhotos();
+    await loadRecentPhotos();
   }
 
-  // Animação de entrada
   document.querySelectorAll('.fade-in').forEach((el, i) => {
     el.style.animationDelay = `${i * 0.1}s`;
   });
 });
 
-// Carregar fotos recentes
+function updateThemeIcon(theme) {
+  const icon = document.querySelector('#theme-toggle .icon');
+  if (icon) icon.textContent = theme === 'light' ? '🌙' : '☀️';
+}
+
+function escapeHtml(value) {
+  return String(value ?? '').replace(/[&<>"']/g, char => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;'
+  })[char]);
+}
+
 async function loadRecentPhotos() {
   const container = document.getElementById('recent-photos');
   if (!container) return;
+
+  container.innerHTML = '<div class="loading-spinner"></div>';
 
   try {
     const { data: photos, error } = await supabaseClient
@@ -88,51 +87,64 @@ async function loadRecentPhotos() {
 
     if (error) throw error;
 
-    if (!photos || photos.length === 0) {
+    if (!photos?.length) {
       container.innerHTML = `
         <div class="empty-state">
           <p>Ainda não há fotografias. Que tal adicionar a primeira?</p>
           <a href="albums.html" class="btn btn-primary">Ir para Álbuns</a>
-        </div>
-      `;
+        </div>`;
       return;
     }
 
-    container.innerHTML = photos.map(photo => `
-      <div class="photo-card fade-in" onclick="openPhotoModal('${photo.id}', '${photo.storage_path}')">
-        <img src="${getPublicUrl(photo.storage_path)}" alt="${photo.caption || 'Foto'}" loading="lazy">
-        <div class="photo-overlay">
-          <span>${formatDate(photo.created_at)}</span>
-        </div>
-      </div>
-    `).join('');
+    const cards = await Promise.all(photos.map(async photo => {
+      const imageUrl = await getPrivatePhotoUrl(photo.storage_path);
+      if (!imageUrl) return '';
+
+      return `
+        <div class="photo-card fade-in"
+             onclick="openPhotoModal('${photo.id}', '${escapeHtml(photo.storage_path)}')">
+          <img src="${imageUrl}" alt="${escapeHtml(photo.caption || 'Foto')}" loading="lazy">
+          <div class="photo-overlay">
+            <span>${formatDate(photo.created_at)}</span>
+          </div>
+        </div>`;
+    }));
+
+    container.innerHTML = cards.filter(Boolean).join('') ||
+      '<p class="error">Não foi possível gerar os links das fotografias. Verifique o Storage.</p>';
   } catch (err) {
-    console.error('Erro ao carregar fotos:', err);
+    console.error('Erro ao carregar fotos recentes:', err);
     container.innerHTML = '<p class="error">Não foi possível carregar as fotos.</p>';
   }
 }
 
-// URL pública do Storage (com bucket privado usamos signed URL, mas para simplificar)
-function getPublicUrl(path) {
-  const { data } = supabaseClient.storage.from('photos').getPublicUrl(path);
-  return data.publicUrl;
-}
-
-// Formatar data
 function formatDate(dateStr) {
   const date = new Date(dateStr);
-  return date.toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' });
+  return date.toLocaleDateString('pt-BR', {
+    day: '2-digit', month: 'short', year: 'numeric'
+  });
 }
 
-// Modal de foto
-function openPhotoModal(photoId, path) {
+async function openPhotoModal(photoId, path) {
   const modal = document.getElementById('photo-modal');
   const img = document.getElementById('modal-image');
-  if (modal && img) {
-    img.src = getPublicUrl(path);
-    modal.classList.add('active');
-    document.body.style.overflow = 'hidden';
+  const caption = document.getElementById('modal-caption');
+  if (!modal || !img || !path) return;
+
+  img.removeAttribute('src');
+  img.alt = 'Carregando fotografia...';
+
+  const imageUrl = await getPrivatePhotoUrl(path);
+  if (!imageUrl) {
+    console.error('Não foi possível abrir a fotografia:', path);
+    return;
   }
+
+  img.src = imageUrl;
+  img.alt = 'Fotografia';
+  if (caption) caption.textContent = '';
+  modal.classList.add('active');
+  document.body.style.overflow = 'hidden';
 }
 
 function closePhotoModal() {
@@ -143,47 +155,48 @@ function closePhotoModal() {
   }
 }
 
-// Fechar modal com ESC
-document.addEventListener('keydown', (e) => {
+document.addEventListener('keydown', e => {
   if (e.key === 'Escape') closePhotoModal();
 });
 
-// Favoritar foto
 async function toggleFavorite(photoId, btn) {
   const user = await getCurrentUser();
   if (!user) return;
 
   try {
-    // Verificar se já é favorito
-    const { data: existing } = await supabaseClient
+    const { data: existing, error: findError } = await supabaseClient
       .from('favorites')
       .select('id')
       .eq('photo_id', photoId)
       .eq('user_id', user.id)
       .maybeSingle();
 
+    if (findError) throw findError;
+
     if (existing) {
-      await supabaseClient.from('favorites').delete().eq('id', existing.id);
+      const { error } = await supabaseClient.from('favorites').delete().eq('id', existing.id);
+      if (error) throw error;
       btn.classList.remove('favorited');
       btn.innerHTML = '♡';
     } else {
-      await supabaseClient.from('favorites').insert({
+      const { error } = await supabaseClient.from('favorites').insert({
         photo_id: photoId,
         user_id: user.id
       });
+      if (error) throw error;
       btn.classList.add('favorited');
       btn.innerHTML = '♥';
-      // Animação de coração
       btn.classList.add('heart-beat');
       setTimeout(() => btn.classList.remove('heart-beat'), 600);
     }
   } catch (err) {
     console.error('Erro ao favoritar:', err);
+    alert('Não foi possível atualizar o favorito.');
   }
 }
 
+window.loadRecentPhotos = loadRecentPhotos;
 window.openPhotoModal = openPhotoModal;
 window.closePhotoModal = closePhotoModal;
 window.toggleFavorite = toggleFavorite;
-window.getPublicUrl = getPublicUrl;
 window.formatDate = formatDate;
