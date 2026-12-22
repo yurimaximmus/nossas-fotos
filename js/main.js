@@ -87,6 +87,11 @@ document.addEventListener('DOMContentLoaded', async () => {
     daysEl.textContent = diffDays;
   }
 
+  // Foto principal: usa a foto mais recente do álbum reservado para isso.
+  if (document.getElementById('main-photo-image')) {
+    await loadMainPhoto();
+  }
+
   // Fotografias recentes
   if (document.getElementById('recent-photos')) {
     await loadRecentPhotos();
@@ -99,6 +104,84 @@ document.addEventListener('DOMContentLoaded', async () => {
 
 });
 
+
+// ============================================
+// FOTO PRINCIPAL DO CASAL
+// O álbum é criado automaticamente na primeira visita.
+// A foto mais recente desse álbum aparece na página inicial.
+// ============================================
+
+const MAIN_PHOTO_ALBUM_NAME = 'Nossa foto principal ❤️';
+
+async function getOrCreateMainPhotoAlbum() {
+  const client = window.supabaseClient;
+
+  const { data: existingAlbums, error: searchError } = await client
+    .from('albums')
+    .select('id')
+    .eq('name', MAIN_PHOTO_ALBUM_NAME)
+    .limit(1);
+
+  if (searchError) throw searchError;
+  if (existingAlbums?.length) return existingAlbums[0].id;
+
+  const user = await window.getCurrentUser();
+  if (!user) throw new Error('Faça login para acessar o álbum principal.');
+
+  const { data: createdAlbum, error: createError } = await client
+    .from('albums')
+    .insert({
+      name: MAIN_PHOTO_ALBUM_NAME,
+      description: 'A foto especial que aparece na página inicial.',
+      created_by: user.id
+    })
+    .select('id')
+    .single();
+
+  if (createError) throw createError;
+  return createdAlbum.id;
+}
+
+async function loadMainPhoto() {
+  const image = document.getElementById('main-photo-image');
+  const link = document.getElementById('main-photo-link');
+  if (!image) return;
+
+  try {
+    const albumId = await getOrCreateMainPhotoAlbum();
+    if (link) link.href = `album.html?id=${encodeURIComponent(albumId)}`;
+
+    const { data: photos, error } = await window.supabaseClient
+      .from('photos')
+      .select('storage_path, caption, created_at')
+      .eq('album_id', albumId)
+      .order('created_at', { ascending: false })
+      .limit(1);
+
+    if (error) throw error;
+
+    const photo = photos?.[0];
+    if (!photo) {
+      image.alt = 'Adicione uma foto ao álbum Nossa foto principal';
+      if (link) link.hidden = false;
+      return;
+    }
+
+    const signedUrl = await window.getPrivatePhotoUrl(photo.storage_path);
+    if (!signedUrl) throw new Error('Não foi possível gerar o endereço da foto.');
+
+    image.src = signedUrl;
+    image.alt = photo.caption || 'Nossa foto principal';
+    image.classList.add('loaded');
+    if (link) link.hidden = true;
+  } catch (error) {
+    console.error('Erro ao carregar a foto principal:', error);
+    if (link) {
+      link.hidden = false;
+      link.textContent = 'Abrir álbum da foto principal';
+    }
+  }
+}
 
 // ============================================
 // CARREGAR FOTOS RECENTES
@@ -363,6 +446,7 @@ async function toggleFavorite(photoId, btn) {
 
 window.getPrivatePhotoUrl = getPrivatePhotoUrl;
 window.loadRecentPhotos = loadRecentPhotos;
+window.loadMainPhoto = loadMainPhoto;
 window.openPhotoModal = openPhotoModal;
 window.closePhotoModal = closePhotoModal;
 window.toggleFavorite = toggleFavorite;
