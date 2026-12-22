@@ -7,6 +7,16 @@
 
 document.addEventListener('DOMContentLoaded', async () => {
 
+  // Verificar se a inicialização do Supabase terminou corretamente.
+  if (!window.supabaseClient || typeof window.checkAuth !== 'function') {
+    console.error('Supabase indisponível: confira js/supabase.js e a conexão com o CDN.');
+    const recentPhotos = document.getElementById('recent-photos');
+    if (recentPhotos) {
+      recentPhotos.innerHTML = '<p class="error">Não foi possível conectar ao serviço de fotografias. Atualize a página em instantes.</p>';
+    }
+    return;
+  }
+
   // Verificar autenticação
   if (!window.location.pathname.includes('login.html')) {
     const session = await window.checkAuth();
