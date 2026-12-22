@@ -1006,3 +1006,14 @@ img {
   display: none !important;
 }
 
+
+
+/* Transição suave das capas rotativas dos álbuns */
+.album-cover-image {
+  opacity: 1;
+  transition: opacity 0.25s ease-in-out, transform 0.5s;
+}
+
+.album-cover-image.album-cover-changing {
+  opacity: 0.35;
+}
