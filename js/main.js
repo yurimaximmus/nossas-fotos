@@ -75,16 +75,19 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
   }
 
-  // Contador de dias juntos
-  const startDate = new Date('2024-01-01');
+  // Contador de dias juntos desde 08/07/2023.
+  // Calcula pela data do calendário local: não aumenta em visitas repetidas
+  // no mesmo dia e atualiza automaticamente quando começa um novo dia.
   const daysEl = document.getElementById('days-together');
 
   if (daysEl) {
+    const startDate = new Date(2023, 6, 8);
     const today = new Date();
-    const diffTime = Math.abs(today - startDate);
-    const diffDays = Math.floor(diffTime / 86400000);
+    const startUtc = Date.UTC(startDate.getFullYear(), startDate.getMonth(), startDate.getDate());
+    const todayUtc = Date.UTC(today.getFullYear(), today.getMonth(), today.getDate());
+    const diffDays = Math.max(0, Math.floor((todayUtc - startUtc) / 86400000));
 
-    daysEl.textContent = diffDays;
+    daysEl.textContent = diffDays.toLocaleString('pt-BR');
   }
 
   // Foto principal: usa a foto mais recente do álbum reservado para isso.
