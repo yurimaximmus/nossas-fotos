@@ -233,15 +233,24 @@ async function loadAlbums() {
       if (!coverSlides[photo.album_id]) coverSlides[photo.album_id] = [];
     });
 
-    // Gerar URLs das fotos de cada álbum para usar como capa rotativa.
-    await Promise.all((photos || []).map(async photo => {
+    // Gerar URLs em paralelo, preservando a ordem das fotos retornada pelo banco.
+    const photoUrls = await Promise.all((photos || []).map(async photo => {
       try {
-        const url = await getAlbumPhotoUrl(photo.storage_path);
-        coverSlides[photo.album_id].push(url);
+        return {
+          albumId: photo.album_id,
+          url: await getAlbumPhotoUrl(photo.storage_path)
+        };
       } catch (error) {
         console.error('Erro ao gerar URL da capa:', error);
+        return null;
       }
     }));
+
+    photoUrls.forEach(item => {
+      if (item && coverSlides[item.albumId]) {
+        coverSlides[item.albumId].push(item.url);
+      }
+    });
 
     // Evitar que temporizadores antigos continuem rodando ao atualizar a lista.
     if (window.albumCoverIntervals) {
