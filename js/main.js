@@ -9,7 +9,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   // Verificar autenticação
   if (!window.location.pathname.includes('login.html')) {
-    const session = await checkAuth();
+    const session = await window.checkAuth();
 
     if (!session) {
       window.location.href = 'login.html';
@@ -91,28 +91,6 @@ document.addEventListener('DOMContentLoaded', async () => {
 
 
 // ============================================
-// GERAR URL TEMPORÁRIA DE FOTO PRIVADA
-// ============================================
-
-async function getPrivatePhotoUrl(path) {
-
-  if (!path) return null;
-
-  const { data, error } = await supabaseClient
-    .storage
-    .from('photos')
-    .createSignedUrl(path, 3600);
-
-  if (error) {
-    console.error('Erro ao gerar URL da foto:', error);
-    return null;
-  }
-
-  return data.signedUrl;
-}
-
-
-// ============================================
 // CARREGAR FOTOS RECENTES
 // ============================================
 
@@ -126,7 +104,7 @@ async function loadRecentPhotos() {
 
   try {
 
-    const { data: photos, error } = await supabaseClient
+    const { data: photos, error } = await window.supabaseClient
       .from('photos')
       .select('*, albums(name)')
       .order('created_at', { ascending: false })
@@ -152,7 +130,7 @@ async function loadRecentPhotos() {
     const photosWithUrls = await Promise.all(
       photos.map(async (photo) => ({
         ...photo,
-        signedUrl: await getPrivatePhotoUrl(photo.storage_path)
+        signedUrl: await window.getPrivatePhotoUrl(photo.storage_path)
       }))
     );
 
@@ -302,7 +280,7 @@ document.addEventListener('keydown', event => {
 
 async function toggleFavorite(photoId, btn) {
 
-  const user = await getCurrentUser();
+  const user = await window.getCurrentUser();
 
   if (!user) {
     window.location.href = 'login.html';
