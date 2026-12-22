@@ -219,16 +219,35 @@ async function loadAlbums() {
     const { data: photos, error: photoError } = await withTimeout(
       supabaseClient
         .from('photos')
-        .select('album_id')
+        .select('album_id, storage_path, created_at')
+        .order('created_at', { ascending: false })
     );
 
     if (photoError) throw photoError;
 
     const counts = {};
+    const coverSlides = {};
 
     (photos || []).forEach(photo => {
       counts[photo.album_id] = (counts[photo.album_id] || 0) + 1;
+      if (!coverSlides[photo.album_id]) coverSlides[photo.album_id] = [];
     });
+
+    // Gerar URLs das fotos de cada álbum para usar como capa rotativa.
+    await Promise.all((photos || []).map(async photo => {
+      try {
+        const url = await getAlbumPhotoUrl(photo.storage_path);
+        coverSlides[photo.album_id].push(url);
+      } catch (error) {
+        console.error('Erro ao gerar URL da capa:', error);
+      }
+    }));
+
+    // Evitar que temporizadores antigos continuem rodando ao atualizar a lista.
+    if (window.albumCoverIntervals) {
+      window.albumCoverIntervals.forEach(timer => clearInterval(timer));
+    }
+    window.albumCoverIntervals = [];
 
     // Criar cartões
     grid.innerHTML = albums.map(album => {
@@ -273,21 +292,43 @@ async function loadAlbums() {
       });
     });
 
-    // Carregar capas
+    // Carregar a primeira foto e alternar a capa a cada 10 segundos.
     for (const album of albums) {
-      if (!album.cover_path) continue;
+      const img = grid.querySelector(
+        `[data-cover-id="${album.id}"]`
+      );
 
-      try {
-        const url = await getAlbumPhotoUrl(album.cover_path);
+      if (!img) continue;
 
-        const img = grid.querySelector(
-          `[data-cover-id="${album.id}"]`
-        );
+      const slides = coverSlides[album.id] || [];
 
-        if (img) img.src = url;
+      // Se o álbum ainda não tem fotos, mantém a capa cadastrada, se existir.
+      if (slides.length === 0) {
+        if (album.cover_path) {
+          try {
+            img.src = await getAlbumPhotoUrl(album.cover_path);
+          } catch (error) {
+            console.error('Erro ao carregar capa cadastrada:', error);
+          }
+        }
+        continue;
+      }
 
-      } catch (error) {
-        console.error('Erro ao carregar capa:', error);
+      let currentIndex = 0;
+      img.src = slides[currentIndex];
+
+      if (slides.length > 1) {
+        const timer = setInterval(() => {
+          currentIndex = (currentIndex + 1) % slides.length;
+          img.classList.add('album-cover-changing');
+
+          window.setTimeout(() => {
+            img.src = slides[currentIndex];
+            img.classList.remove('album-cover-changing');
+          }, 250);
+        }, 10000);
+
+        window.albumCoverIntervals.push(timer);
       }
     }
 
