@@ -1,60 +1,66 @@
-// Configuração do Supabase
-const SUPABASE_URL = 'https://itjtrdojbpooplzsmciz.supabase.co';
-const SUPABASE_ANON_KEY = 'sb_publishable_gkM_ofivorgBrlnvmsWAug__KacjVN3';
+// Inicialização centralizada e protegida contra carregamento duplicado.
+// O CDN do Supabase deve ser carregado antes deste arquivo.
+(() => {
+  if (window.supabaseClient && window.checkAuth && window.getPrivatePhotoUrl) {
+    return;
+  }
 
-const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  if (!window.supabase || typeof window.supabase.createClient !== 'function') {
+    console.error('A biblioteca Supabase não foi carregada. Verifique a conexão com o CDN.');
+    window.supabaseInitError = new Error('Biblioteca Supabase indisponível.');
+    return;
+  }
 
-// Somente estes dois e-mails são aceitos pela aplicação.
-const AUTHORIZED_EMAILS = [
-  'ymaximmus10@gmail.com',
-  'amandinhadallan@gmail.com'
-];
+  const SUPABASE_URL = 'https://itjtrdojbpooplzsmciz.supabase.co';
+  const SUPABASE_ANON_KEY = 'sb_publishable_gkM_ofivorgBrlnvmsWAug__KacjVN3';
+  const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  const AUTHORIZED_EMAILS = [
+    'ymaximmus10@gmail.com',
+    'amandinhadallan@gmail.com'
+  ];
 
-async function checkAuth() {
-  const { data: { session }, error } = await supabaseClient.auth.getSession();
+  async function checkAuth() {
+    const { data, error } = await supabaseClient.auth.getSession();
+    if (error) {
+      console.error('Erro ao verificar sessão:', error);
+      return null;
+    }
+    const session = data?.session || null;
+    if (!session) return null;
+    const email = session.user?.email?.toLowerCase();
+    if (!AUTHORIZED_EMAILS.includes(email)) {
+      await supabaseClient.auth.signOut();
+      return null;
+    }
+    return session;
+  }
 
-  if (error || !session) return null;
+  async function getCurrentUser() {
+    const session = await checkAuth();
+    return session?.user || null;
+  }
 
-  const email = session.user.email?.toLowerCase();
-  if (!AUTHORIZED_EMAILS.includes(email)) {
+  async function logout() {
     await supabaseClient.auth.signOut();
-    return null;
+    window.location.href = 'login.html';
   }
 
-  return session;
-}
-
-async function getCurrentUser() {
-  const session = await checkAuth();
-  return session ? session.user : null;
-}
-
-async function logout() {
-  await supabaseClient.auth.signOut();
-  window.location.href = 'login.html';
-}
-
-// O bucket "photos" é privado. Nunca use getPublicUrl() para ele.
-// A URL assinada permite visualizar a foto sem tornar o bucket público.
-async function getPrivatePhotoUrl(path) {
-  if (!path) return '';
-
-  const { data, error } = await supabaseClient
-    .storage
-    .from('photos')
-    .createSignedUrl(path, 3600);
-
-  if (error) {
-    console.error('Erro ao gerar URL temporária da foto:', path, error);
-    return '';
+  async function getPrivatePhotoUrl(path) {
+    if (!path) return '';
+    const { data, error } = await supabaseClient.storage
+      .from('photos')
+      .createSignedUrl(path, 3600);
+    if (error) {
+      console.error('Erro ao gerar URL temporária da foto:', path, error);
+      return '';
+    }
+    return data?.signedUrl || '';
   }
 
-  return data?.signedUrl || '';
-}
-
-window.supabaseClient = supabaseClient;
-window.AUTHORIZED_EMAILS = AUTHORIZED_EMAILS;
-window.checkAuth = checkAuth;
-window.getCurrentUser = getCurrentUser;
-window.logout = logout;
-window.getPrivatePhotoUrl = getPrivatePhotoUrl;
+  window.supabaseClient = supabaseClient;
+  window.AUTHORIZED_EMAILS = AUTHORIZED_EMAILS;
+  window.checkAuth = checkAuth;
+  window.getCurrentUser = getCurrentUser;
+  window.logout = logout;
+  window.getPrivatePhotoUrl = getPrivatePhotoUrl;
+})();
