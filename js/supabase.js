@@ -63,4 +63,14 @@
   window.getCurrentUser = getCurrentUser;
   window.logout = logout;
   window.getPrivatePhotoUrl = getPrivatePhotoUrl;
+
+  // Encaminha sessões de recuperação para a tela de criação de nova senha.
+  supabaseClient.auth.onAuthStateChange((event) => {
+    if (event === 'PASSWORD_RECOVERY' &&
+        !window.location.pathname.endsWith('/reset-password.html')) {
+      window.location.replace(
+        new URL('reset-password.html', window.location.href).toString()
+      );
+    }
+  });
 })();
