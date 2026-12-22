@@ -1006,16 +1006,3 @@ img {
   display: none !important;
 }
 
-
-/* Tela de redefinição de senha */
-.reset-title { margin: 0.25rem 0 0.75rem; font-size: 1.8rem; }
-.reset-message {
-  padding: 0.85rem 1rem; margin: 0 0 1.25rem;
-  border-radius: var(--radius-sm); font-size: 0.92rem; text-align: left;
-}
-.reset-message[hidden] { display: none; }
-.reset-message.info { background: var(--rosa-claro); color: var(--texto); }
-.reset-message.error { background: #fde8e8; color: #9b2c2c; }
-.reset-message.success { background: #e6f4ea; color: #276738; }
-.reset-back { display: inline-block; margin-top: 1.25rem; font-size: 0.92rem; font-weight: 600; }
-.reset-back-success { color: var(--vinho); }
